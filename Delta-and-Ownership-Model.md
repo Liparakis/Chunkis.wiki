@@ -1,5 +1,3 @@
-# Delta and Ownership Model
-
 `ChunkDelta` is Chunkis' in-memory and persisted chunk payload. It can carry block changes, block entities, entity payloads, chunk metadata, source format version, dirty state, and an ownership claim.
 
 The important rule: **an attached delta is not automatically authoritative.** A newly loaded or newly generated chunk can have a delta object without giving Chunkis permission to override vanilla persistence.
