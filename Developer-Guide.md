@@ -1,5 +1,3 @@
-# Developer Guide
-
 ## Repository Navigation
 
 - `common/`: shared model, codecs, compression, debug model, and adapter SPI
