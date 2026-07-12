@@ -1,5 +1,3 @@
-# Architecture
-
 Chunkis separates Minecraft integration from persistent-format mechanics. `fabric` decides when Minecraft events become Chunkis work; `common`, `storage`, and `migration` keep the data model, on-disk format, and upgrade path independent of Fabric lifecycle hooks.
 
 ## Module boundaries
