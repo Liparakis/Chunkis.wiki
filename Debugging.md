@@ -12,8 +12,11 @@ Use the built-in commands to establish **which chunk, dimension, and lifecycle s
 | `/chunkis debug export latest` / `watched` | export trace data for a report |
 | `/chunkis debug inspect neighbors` / `compare` | inspect related chunks when a boundary or replacement is suspected |
 | `/chunkis debug remigrate` | request migration-focused investigation/remediation from the debug command tree |
-| `/chunkis_storage_report` | inspect CIS region and payload diagnostics |
-| `/durability_test` | run the in-game durability scenario; `/durability_test_stop` stops it |
+| `/chunkis storage report [topRegions]` | inspect physical/logical CIS storage usage for the current dimension; `topRegions` is 1–32 and defaults to 8 |
+| `/chunkis durability test <pos1> <pos2> <count> <delayMs>` | teleport a player between two positions to stress chunk transitions; delay is clamped to 10 ms minimum |
+| `/chunkis durability stop` | stop the active durability test |
+
+The old names remain as compatibility aliases: `/chunkis_storage_report`, `/durability_test`, and `/durability_test_stop`.
 
 ## What to inspect first
 
