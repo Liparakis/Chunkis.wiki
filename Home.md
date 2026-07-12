@@ -38,7 +38,3 @@ It does not try to be a general world editor or backup system. Its job is to cap
 ./gradlew test
 ./gradlew runGameTest
 ```
-
-On Windows, use `gradlew.bat`.
-
-Source: [Chunkis on GitHub](https://github.com/Liparakis/Chunkis)
