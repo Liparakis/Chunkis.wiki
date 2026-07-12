@@ -1,5 +1,3 @@
-# System Overview
-
 This page describes the live system, not an idealized pipeline. Chunkis manages persistence only for Chunkis-owned chunk state; vanilla remains available for data that Chunkis has not explicitly claimed.
 
 ## Startup
