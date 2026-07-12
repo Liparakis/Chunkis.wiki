@@ -1,5 +1,3 @@
-# Load and Restore Pipeline
-
 The load path converts a stored `ChunkDelta` into a live server `WorldChunk` without recording the replay as new gameplay mutation.
 
 ## Source selection
