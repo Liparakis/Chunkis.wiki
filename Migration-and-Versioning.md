@@ -1,5 +1,3 @@
-# Migration and Versioning
-
 Chunkis has two separate migration systems. They share CIS storage, but they solve different problems and run at different times.
 
 ## CIS-to-CIS upgrades
