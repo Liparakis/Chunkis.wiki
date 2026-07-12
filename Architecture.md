@@ -1,75 +1,60 @@
 # Architecture
 
-Chunkis is organized as a layered persistence system. Minecraft integration lives in the `fabric` module, while storage and migration logic remain independent from Fabric wherever possible.
+Chunkis separates Minecraft integration from persistent-format mechanics. `fabric` decides when Minecraft events become Chunkis work; `common`, `storage`, and `migration` keep the data model, on-disk format, and upgrade path independent of Fabric lifecycle hooks.
 
-## Module Structure
+## Module boundaries
 
-| Module | Responsibility |
-|---|---|
-| `common` | Shared data models, codecs, compression, constants, and debug structures |
-| `storage` | CIS storage engine, region files, mappings, allocation metadata, and inspection |
-| `migration` | CIS version upgrades and storage-backed migrations |
-| `fabric` | Minecraft entrypoint, mixins, tracking, restoration, vanilla client delivery, and MCA migration |
+| Module | Owns | Must not own |
+|---|---|---|
+| `common` | `ChunkDelta`, CIS codecs, compression contracts, format constants, debug model | Fabric or Minecraft runtime calls |
+| `storage` | CIS region I/O, mappings, compression, region allocation, compaction | world lifecycle or mixins |
+| `migration` | explicit CIS version graph and storage-backed rewrites | Minecraft world mutation |
+| `fabric` | entrypoint, mixins, snapshot capture, tracking, restore, commands, MCA import | a second persistence format |
 
-## Runtime Flow
+## Runtime flow
 
 ```mermaid
 flowchart TD
-    Minecraft["Minecraft runtime"] --> Fabric["fabric module"]
-    Fabric --> Tracking["Mutation tracking"]
-    Fabric --> Save["Save pipeline"]
-    Fabric --> Load["Load and restore pipeline"]
-    Fabric --> Sync["Vanilla client delivery"]
-    Save --> Storage["storage module"]
-    Load --> Storage
-    Storage --> Common["common module"]
-    Migration["migration module"] --> Storage
+    M["Minecraft mutation"] --> T["Fabric tracking mixins"]
+    T --> D["ChunkDelta on WorldChunk"]
+    D --> O{"Chunkis-owned?"}
+    O -- no --> V["Vanilla save remains available"]
+    O -- yes --> S["Capture + async CIS save"]
+    S --> R["r.x.z.cis + global_ids.json"]
+    R --> L["Load source resolution"]
+    L --> N["Vanilla NBT deserialization"]
+    N --> X["ChunkRestorer on server thread"]
+    X --> P["Vanilla ChunkDataS2CPacket"]
 ```
 
-## Persistence Pipeline
+## The authoritative-data rule
 
-1. Minecraft mutates a loaded chunk.
-2. Chunkis tracking records relevant changes in a `ChunkDelta`.
-3. The save pipeline determines whether the delta is Chunkis-owned.
-4. The delta is encoded and written to CIS region storage.
-5. During loading, Chunkis resolves the appropriate delta from memory, cache, prefetch, or disk.
-6. Vanilla deserialization creates the initial chunk structure.
-7. Chunkis restores blocks, block entities, entities, and metadata into the live chunk.
-8. Derived Minecraft state is refreshed after restoration.
+`ChunkDelta` is a carrier, not proof of ownership. A delta becomes Chunkis-owned only after it has an ownership claim. `ChunkDeltaOwnership.hasChunkisOwnedState(...)` is the common predicate for mirroring dirty state and entering the save path.
 
-## Ownership Model
+Restorable state is deliberately broader: replay payloads or a persistence anchor can make a delta worth loading. A persistence anchor is either persisted base-chunk NBT or a full block baseline. This distinction prevents an empty placeholder attached to a live chunk from suppressing vanilla persistence.
 
-Not every `ChunkDelta` attached to a chunk is automatically authoritative. Chunkis distinguishes between attached state, Chunkis-owned state, restorable state, dirty state, and persisted-base state.
+## Save-side architecture
 
-This prevents weaker or stale data from overwriting authoritative data and allows vanilla reads to remain available while selectively suppressing vanilla writes.
+- World and block mixins record mutations in the attached delta.
+- `GlobalChunkTracker` keys dirty state by dimension plus chunk coordinates and refuses weaker replacements when an authoritative tracked delta already exists.
+- `CisSnapshotCapture` creates the save-time snapshot; `AsyncCisSaveManager` prepares and flushes CIS writes.
+- `PendingVanillaSaveDecision` carries the ownership decision through lower vanilla storage hooks on the same thread.
+- Vanilla write cancellation is conditional. If a delta is not Chunkis-owned, Chunkis does not claim the write.
 
-See [[Delta and Ownership Model]].
+The hard safety gate is `DeltaPersistenceGuard`: sparse blocks, block entities, or entities without a persisted base/full baseline are rejected. Version-11 authoritative snapshots are accepted as their own baseline source.
 
-## Storage
+## Load-side architecture
 
-CIS storage uses dimension-specific region directories and provides region file management, chunk payload allocation, compression, mappings, allocation metadata, region inspection, corruption handling, and storage format versioning.
+1. `ThreadedAnvilChunkStorageMixin` resolves candidate state from tracker memory, unload cache, completed prefetch, or `CisStorage`.
+2. `CisNbtUtil` selects persisted-base-backed NBT or builds the minimal synthetic root that vanilla can deserialize.
+3. `ChunkSerializerMixin` carries the decoded delta through proto-chunk conversion.
+4. `ChunkRestorer` applies the authoritative snapshot to the live `WorldChunk` on the server thread.
+5. `ChunkHolderMixin` ensures pending entities are replayed before the full vanilla chunk packet is sent.
 
-See [[Storage Format]].
+## Client delivery
 
-## Save and Load
+Chunkis does not send a second full-delta payload. The restored server chunk is serialized by vanilla into `ChunkDataS2CPacket`, which works for integrated and remote clients. This avoids retaining or decoding a duplicate client-side chunk representation.
 
-The save path captures authoritative chunk state and writes it through `CisStorage`.
+## Migration boundary
 
-The load path resolves the best available Chunkis state, builds the NBT required by vanilla deserialization, attaches the decoded `ChunkDelta`, restores Chunkis-owned data, suppresses mutation tracking during replay, and refreshes derived chunk state.
-
-See [[Load and Restore Pipeline]].
-
-## Migration
-
-Chunkis supports CIS-to-CIS version upgrades and vanilla MCA-to-CIS migration. MCA migration produces authoritative CIS snapshots before normal world runtime begins.
-
-See [[Migration and Versioning]].
-
-## Architecture Principles
-
-- CIS is authoritative only when ownership has been explicitly established.
-- Storage mechanics should remain independent from Minecraft integration.
-- Vanilla serialization is reused where practical.
-- Restore replay must not be mistaken for fresh gameplay mutation.
-- Format changes require migration support and documentation.
-- Persistence behavior must be validated with unit tests and game tests.
+CIS upgrades are a `migration` concern: existing payloads are decoded and re-saved through the configured `CisStorage`. Vanilla MCA import is a pre-launch Fabric concern because it needs Minecraft registries and dimension layouts. The two paths share storage, but neither silently treats old or partial data as current authoritative data.

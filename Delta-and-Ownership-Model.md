@@ -1,36 +1,41 @@
-`ChunkDelta` is the shared state carrier for runtime mutation, persisted chunk payloads, metadata, block entities, and pending entities.
+# Delta and Ownership Model
 
-Ownership helpers determine whether a delta is merely attached state or Chunkis-owned authoritative state.
+`ChunkDelta` is Chunkis' in-memory and persisted chunk payload. It can carry block changes, block entities, entity payloads, chunk metadata, source format version, dirty state, and an ownership claim.
 
-## Main Components
+The important rule: **an attached delta is not automatically authoritative.** A newly loaded or newly generated chunk can have a delta object without giving Chunkis permission to override vanilla persistence.
 
-- `ChunkDelta` stores the shared chunk state.
-- `ChunkDeltaOwnership` classifies ownership and restorability.
-- `GlobalChunkTracker` tracks runtime state.
-- `PendingVanillaSaveDecision` and `StoragePreventionMixin` coordinate vanilla-write suppression.
+## Three distinct predicates
 
-## Ownership Rules
+| Predicate | Meaning | Used for |
+|---|---|---|
+| `hasChunkisOwnedState` | The delta has an ownership claim. | dirty mirroring and Chunkis save authority |
+| `hasReplayPayload` | Blocks, block entities, or entities must be replayed. | restore work |
+| `hasRestorableChunkisState` | Replay payload exists **or** metadata contains a persistence anchor. | whether a load result is meaningful |
 
-- `hasChunkisOwnedState(...)` means the delta has an ownership claim.
-- `hasRestorableChunkisState(...)` is broader: replay payloads or persistence anchors are sufficient.
-- `GlobalChunkTracker` keeps dirty deltas by dimension and chunk position.
-- The unload cache mirrors relevant tracked state.
-- An existing authoritative tracked delta can override an incoming weaker replacement.
-- Vanilla writes are cancelled only when the higher-level save path marked the chunk as Chunkis-owned.
+A persistence anchor is persisted base-chunk NBT or a full block baseline flag. It lets Chunkis reconstruct a chunk even when the payload itself is sparse.
 
-## Load and Save Relationship
+## Why the distinction exists
 
-- Save persists only Chunkis-owned state.
-- Load restores deltas with replay payloads or persistence anchors.
-- Clean unload-cache deltas are invalidated before load and must not override storage.
+Sparse changes alone are not enough to reconstruct terrain safely. A delta that says “place this block entity” but has no base chunk and no full snapshot would overwrite an unknown terrain baseline on reload. `DeltaPersistenceGuard` rejects that shape before it reaches durable storage.
 
-## Important Caveat
+For v11 data, a block payload with source version 11 or newer is treated as an authoritative snapshot baseline: omitted positions mean air. This is safe because v11 changed the block payload from a relative patch into an authoritative compact snapshot.
 
-It is incorrect to treat every attached delta as authoritative. Authority is established through explicit ownership and persistence state.
+## Runtime tracking
 
-## Key Classes
+`GlobalChunkTracker` uses `DimensionChunkKey` to separate identical chunk coordinates in different dimensions. It stores dirty owned deltas and maintains a bounded unload cache.
 
-- `common/src/main/java/io/liparakis/chunkis/core/ChunkDelta.java`
-- `fabric/src/main/java/io/liparakis/chunkis/world/tracking/ownership/ChunkDeltaOwnership.java`
-- `fabric/src/main/java/io/liparakis/chunkis/world/tracking/state/GlobalChunkTracker.java`
-- `fabric/src/main/java/io/liparakis/chunkis/mixin/storage/StoragePreventionMixin.java`
+When a candidate replacement arrives, the tracker keeps the existing delta when it is authoritative and the replacement is weaker. This prevents clean cache state or a placeholder from displacing the stronger live snapshot.
+
+## Save decision and vanilla suppression
+
+Save ownership is decided above the lower vanilla storage hooks. `PendingVanillaSaveDecision` carries a per-thread `(ChunkPos, delta, reason)` snapshot so the lower hook can consume exactly the decision that belongs to that save.
+
+The consequence is intentional:
+
+- Chunkis-owned state may suppress the corresponding vanilla write.
+- Unowned state does not get suppressed merely because a `ChunkDelta` object exists.
+- A rejected sparse/no-base delta is logged with coordinates, dimension, caller, payload shape, source version, and metadata keys.
+
+## Developer rule
+
+When adding a new payload field, decide all four things explicitly: does it establish ownership, does it need replay, does it provide a persistence anchor, and can it be restored without a vanilla base? Do not let an incidental field answer those questions by accident.

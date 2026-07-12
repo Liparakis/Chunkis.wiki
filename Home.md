@@ -1,45 +1,37 @@
-Chunkis is a Minecraft Fabric mod that replaces vanilla chunk persistence with a Chunkis-managed storage pipeline.
+# Chunkis
 
-It provides:
+Chunkis is a Fabric mod for Minecraft 1.21.11 that makes **CIS (Chunk Information Storage)** the authoritative persistence format for Chunkis-owned chunks.
 
-- CIS-based chunk storage
-- Runtime mutation tracking
-- Snapshot-based persistence
-- Chunk restoration during world loading
-- Vanilla full-chunk delivery of restored state
-- CIS format migration
-- Vanilla MCA → CIS world migration
-- Storage inspection and debugging tools
+It does not try to be a general world editor or backup system. Its job is to capture a complete enough chunk snapshot, store it safely, restore it without turning restoration into new gameplay edits, and send the restored server chunk through vanilla networking.
 
-## Project Status
+## What happens to one changed chunk
 
-Chunkis is actively developed for Minecraft 1.21.11 using Java 21 and Fabric.
+1. Fabric mixins record mutations in a `ChunkDelta` attached to the live `WorldChunk`.
+2. `GlobalChunkTracker` records only deltas that have an explicit Chunkis ownership claim.
+3. The save path captures an authoritative snapshot and writes it to `chunkis/regions/r.<x>.<z>.cis`.
+4. On the next load, Chunkis supplies a persisted base or synthetic load NBT to vanilla deserialization.
+5. `ChunkRestorer` writes the saved blocks, block entities, metadata, and eligible entities into the live chunk.
+6. Vanilla `ChunkDataS2CPacket` delivers that restored chunk to both singleplayer and remote clients.
 
-Current priorities include stabilizing CIS persistence, preserving chunk metadata and entities, improving MCA → CIS migration, and validating durability through automated and game tests.
+## Current storage contract
 
-## Architecture
+- CIS format version: **11**.
+- A v11 block payload is authoritative: an omitted block position restores as air.
+- Sparse replay data without either a persisted vanilla base or a full block baseline is rejected rather than saved unsafely.
+- Existing vanilla MCA data is imported before integrated-server startup; successful source-region retirement creates a verified `.backup` first.
 
-Chunkis is divided into four primary modules:
+## Start here
 
-- `common` — Shared models, codecs, compression, and debug structures
-- `storage` — CIS storage engine, region files, mappings, and inspection tools
-- `migration` — CIS version migrations and storage rewrites
-- `fabric` — Minecraft integration, mixins, tracking, restoration, networking, and runtime migration
+- [[Architecture]] — module boundaries and the complete runtime flow.
+- [[System Overview]] — operational behavior at save, load, client delivery, and shutdown.
+- [[Storage Format]] — exact files, region layout, compression, and corruption behavior.
+- [[Delta and Ownership Model]] — when a delta is authoritative and allowed to suppress vanilla writes.
+- [[Load and Restore Pipeline]] — how an on-disk delta becomes a live `WorldChunk`.
+- [[Migration and Versioning]] — CIS upgrades and vanilla MCA import rules.
+- [[Debugging]] — commands and investigation workflow.
+- [[Developer Guide]] — entry points, checks, and change rules.
 
-Start with [[Architecture]] for the complete system structure.
-
-## Documentation
-
-- [[Architecture]]
-- [[System Overview]]
-- [[Developer Guide]]
-- [[Storage Format]]
-- [[Delta and Ownership Model]]
-- [[Load and Restore Pipeline]]
-- [[Migration and Versioning]]
-- [[Debugging]]
-
-## Development
+## Build
 
 ```bash
 ./gradlew build
@@ -47,8 +39,6 @@ Start with [[Architecture]] for the complete system structure.
 ./gradlew runGameTest
 ```
 
-When changing persistence behavior, update the relevant architecture and format documentation alongside the code.
+On Windows, use `gradlew.bat`.
 
-## Repository
-
-[Chunkis on GitHub](https://github.com/Liparakis/Chunkis)
+Source: [Chunkis on GitHub](https://github.com/Liparakis/Chunkis)
