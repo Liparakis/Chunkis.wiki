@@ -1,5 +1,3 @@
-# Chunkis
-
 Chunkis is a Minecraft Fabric mod that replaces vanilla chunk persistence with a Chunkis-managed storage pipeline.
 
 It provides:
