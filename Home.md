@@ -6,7 +6,7 @@ It provides:
 - Runtime mutation tracking
 - Snapshot-based persistence
 - Chunk restoration during world loading
-- Client-side chunk delta synchronization
+- Vanilla full-chunk delivery of restored state
 - CIS format migration
 - Vanilla MCA → CIS world migration
 - Storage inspection and debugging tools

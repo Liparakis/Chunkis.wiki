@@ -16,7 +16,7 @@ The load path resolves Chunkis-owned chunk state during loading, builds temporar
 4. `ChunkSerializerMixin` attaches the `ChunkDelta` and configures restore suppression.
 5. When the chunk becomes live, `ChunkRestorer.restore(...)` replays blocks, block entities, and pending entities.
 6. Touched section block occupancy counts are recalculated.
-7. Lighting, heightmaps, and follow-up networking are refreshed.
+7. Lighting and heightmaps are refreshed; vanilla full-chunk delivery sends the restored state to clients.
 
 Entity payloads are removed from synthetic vanilla chunk NBT before deserialization. `EntityReplayCoordinator` is the sole server-side materializer for CIS-owned entities, preventing duplicate entity loading.
 

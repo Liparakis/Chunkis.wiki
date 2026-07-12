@@ -9,7 +9,7 @@ Chunkis is organized as a layered persistence system. Minecraft integration live
 | `common` | Shared data models, codecs, compression, constants, and debug structures |
 | `storage` | CIS storage engine, region files, mappings, allocation metadata, and inspection |
 | `migration` | CIS version upgrades and storage-backed migrations |
-| `fabric` | Minecraft entrypoints, mixins, tracking, restoration, networking, and MCA migration |
+| `fabric` | Minecraft entrypoint, mixins, tracking, restoration, vanilla client delivery, and MCA migration |
 
 ## Runtime Flow
 
@@ -19,7 +19,7 @@ flowchart TD
     Fabric --> Tracking["Mutation tracking"]
     Fabric --> Save["Save pipeline"]
     Fabric --> Load["Load and restore pipeline"]
-    Fabric --> Sync["Client synchronization"]
+    Fabric --> Sync["Vanilla client delivery"]
     Save --> Storage["storage module"]
     Load --> Storage
     Storage --> Common["common module"]

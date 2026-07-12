@@ -1,6 +1,6 @@
 Chunkis replaces the authoritative chunk persistence path with a Chunkis-managed pipeline.
 
-The current system covers mutation tracking, save-time snapshot capture, CIS storage, synthetic load NBT, restore replay, client delta synchronization, CIS migration, and vanilla MCA migration.
+The current system covers mutation tracking, save-time snapshot capture, CIS storage, synthetic load NBT, restore replay, vanilla full-chunk client delivery, CIS migration, and vanilla MCA migration.
 
 ## Module Ownership
 
@@ -13,12 +13,11 @@ The current system covers mutation tracking, save-time snapshot capture, CIS sto
 
 - Save interception and shutdown flushing are handled by `ChunkisMod` and storage mixins.
 - Load interception and restoration route through `ThreadedAnvilChunkStorageMixin`, `ChunkSerializerMixin`, and `ChunkRestorer`.
-- Client delta synchronization is layered on top of vanilla chunk packets through `ChunkHolderMixin` and `ChunkisNetworking`.
+- Restored chunk state is delivered through vanilla `ChunkDataS2CPacket`; `ChunkHolderMixin` replays pending entities before that packet is sent.
 
 ## Key Entry Points
 
 - `fabric/src/main/java/io/liparakis/chunkis/ChunkisMod.java`
-- `fabric/src/main/java/io/liparakis/chunkis/ClientChunkisMod.java`
 - `fabric/src/main/java/io/liparakis/chunkis/mixin/storage/ThreadedAnvilChunkStorageMixin.java`
 - `fabric/src/main/java/io/liparakis/chunkis/mixin/storage/ChunkSerializerMixin.java`
 - `fabric/src/main/java/io/liparakis/chunkis/world/restoration/core/ChunkRestorer.java`

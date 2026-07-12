@@ -3,7 +3,7 @@
 - `common/`: shared model, codecs, compression, debug model, and adapter SPI
 - `storage/`: storage engine, region files, mapping persistence, and inspection helpers
 - `migration/`: CIS version graph and storage-backed rewrite logic
-- `fabric/`: entrypoints, mixins, runtime tracking, restore, commands, networking, and offline migration
+- `fabric/`: entrypoint, mixins, runtime tracking, restore, commands, vanilla client delivery, and offline migration
 
 ## Build and Test
 
