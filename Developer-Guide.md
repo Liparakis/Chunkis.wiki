@@ -1,5 +1,3 @@
-# Developer Guide
-
 ## Repository map
 
 | Area | Start with | Responsibility |
