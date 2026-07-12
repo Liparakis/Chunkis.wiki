@@ -1,5 +1,3 @@
-# Debugging
-
 Use the built-in commands to establish **which chunk, dimension, and lifecycle step** failed before changing code. Chunkis tracing is designed around that evidence, not around guessing from a generic “failed to load chunk” message.
 
 ## Commands
