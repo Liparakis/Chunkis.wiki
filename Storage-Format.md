@@ -1,5 +1,3 @@
-# Storage Format
-
 CIS is the durable Chunkis format. The runtime currently writes **CIS version 11** with magic `0x43495334` (`CIS4`). Codec decoding accepts versions 7 through 11; normal runtime use expects current semantics after migration.
 
 ## Dimension paths
