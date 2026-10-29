@@ -29,8 +29,11 @@ It is not a world editor or a backup system. Its job is to capture a complete ch
 - [[Delta and Ownership Model]]: when a delta is authoritative and may suppress vanilla writes.
 - [[Load and Restore Pipeline]]: how a stored entry becomes a live `WorldChunk`.
 - [[Migration and Versioning]]: CIS upgrades and vanilla MCA import.
+- [[Configuration]]: optional JVM properties.
 - [[Debugging]]: commands and investigation workflow.
-- [[Developer Guide]]: entry points, validation, benchmarks and contribution rules.
+- [[Performance and Benchmarks]]: results against vanilla and the regression check.
+- [[Public API]]: reading Chunkis state from other mods.
+- [[Developer Guide]]: entry points, validation and contribution rules.
 
 ## Build
 
@@ -38,4 +41,4 @@ It is not a world editor or a backup system. Its job is to capture a complete ch
 ./gradlew build    # unit tests, checkstyle and the Fabric game tests
 ```
 
-Chunkis is developed with AI assistance; every change is reviewed and owned by a human. See [[Developer Guide]] for the contribution rules.
+Chunkis is developed with AI assistance; every change is reviewed and owned by a human. See [CONTRIBUTING.md](https://github.com/Liparakis/Chunkis/blob/HEAD/CONTRIBUTING.md) for the contribution rules.

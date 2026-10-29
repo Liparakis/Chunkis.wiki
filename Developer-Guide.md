@@ -1,4 +1,4 @@
-Project rules for people and AI agents live in [`AGENTS.md`](https://github.com/Liparakis/Chunkis/blob/HEAD/AGENTS.md); the contribution rules are in the [README](https://github.com/Liparakis/Chunkis#contributing). This page is the map for finding your way around.
+Project rules for people and AI agents live in [`AGENTS.md`](https://github.com/Liparakis/Chunkis/blob/HEAD/AGENTS.md); the contribution rules are in [`CONTRIBUTING.md`](https://github.com/Liparakis/Chunkis/blob/HEAD/CONTRIBUTING.md). This page is the map for finding your way around.
 
 ## Repository map
 
@@ -46,7 +46,7 @@ Restored chunks use vanilla's `ChunkDataS2CPacket`. Don't add another full-chunk
 
 ## Performance
 
-`tools/stress/bench.sh` runs the stress benchmark (a fixed 64×64-chunk area of natural terrain, unloaded, reloaded, edited and saved) for Chunkis and vanilla alternately, then `guard.py` compares the result with a baseline saved on the same machine. Run it for changes to saving, loading, the codec or storage, on an otherwise idle machine. See [`tools/stress/README.md`](https://github.com/Liparakis/Chunkis/blob/HEAD/tools/stress/README.md).
+`tools/stress/bench.sh` runs the stress benchmark (a fixed 64×64-chunk area of natural terrain, unloaded, reloaded, edited and saved) for Chunkis and vanilla alternately, then `guard.py` compares the result with a baseline saved on the same machine. Run it for changes to saving, loading, the codec or storage, on an otherwise idle machine. See [[Performance and Benchmarks]] for the scenario, current results and how to read them.
 
 ## Contributing and AI use
 
