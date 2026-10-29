@@ -1,45 +1,47 @@
-This page describes the live system, not an idealized pipeline. Chunkis manages persistence only for Chunkis-owned chunk state; vanilla remains available for data that Chunkis has not explicitly claimed.
+This page describes the live system. Chunkis manages persistence only for chunk state it has explicitly claimed; vanilla stays available for everything else.
 
 ## Startup
 
-`ChunkisMod.onInitialize()` installs the API, registers commands, and registers server/world lifecycle hooks. For integrated worlds, `MinecraftClientMixin` invokes `PreLaunchMigrationCoordinator` before the server starts.
+`ChunkisMod.onInitialize()` installs the API, registers commands and registers server and world lifecycle hooks. For integrated worlds, `MinecraftClientMixin` runs `PreLaunchMigrationCoordinator` before the server starts.
 
-For each dimension, pre-launch migration checks for vanilla `region/*.mca`, external `entities/*.mca`, and existing CIS data:
+For each dimension, pre-launch migration checks for vanilla `region/*.mca`, external `entities/*.mca` and existing CIS data:
 
 - a new world starts under Chunkis authority;
-- existing CIS data makes CIS authoritative and stale vanilla sources are removed;
+- existing CIS data makes CIS authoritative, and stale vanilla sources are removed;
 - otherwise vanilla MCA is imported before normal loading begins;
-- any failed migrated chunk aborts startup instead of continuing with a partially migrated world.
+- any chunk that fails to migrate aborts startup instead of continuing with a partly migrated world.
 
 ## During play
 
-`WorldChunk` carries a `ChunkDelta` through `ChunkisDeltaDuck`. Mutation hooks update that delta; `GlobalChunkTracker` retains dirty, owned deltas by `(dimension, chunkX, chunkZ)` and keeps a bounded unload cache for relevant state.
-
-The tracker protects an existing authoritative delta from a weaker incoming replacement. It is a runtime cache, not the durable source of truth after a successful CIS save.
+`WorldChunk` carries a `ChunkDelta` through `ChunkisDeltaDuck`. Mutation hooks update it; `GlobalChunkTracker` keeps dirty, owned deltas by `(dimension, chunkX, chunkZ)`. The tracker refuses to let a weaker incoming delta replace an authoritative one. It is a runtime cache, not the durable source of truth.
 
 ## Save
 
-The save path captures a snapshot while the chunk is authoritative, prepares encoded bytes, then writes compressed data to the owning CIS region. `CisStorage.prepareSave(...)` turns an empty delta into a clear operation; `writePrepared(...)` removes that entry or compresses and writes its payload.
+`ChunkSaveCoordinator` decides each save and returns a `SaveOutcome`: Chunkis handles it, or vanilla does.
 
-After a successful write, the delta is marked saved at the current CIS version. At server shutdown, `ChunkisMod` performs a final synchronous dirty-delta sweep, flushes async saves, then closes portal indexes before static runtime state is cleared.
+- A chunk that is settled and safe to snapshot is claimed and saved as a CIS entry.
+- A chunk that is still generating or not yet post-processed is kept in the unfinished-chunk store as vanilla serializes it, so its next load continues instead of regenerating.
+- After a load, a delta whose blocks match the stored entry **releases** its block instructions, because the loaded chunk already holds them. A later save copies the chunk's section containers on the server thread and encodes them on a background save worker (`AsyncCisSaveWorker`).
+- If the blocks haven't changed since the last write (compared by a content fingerprint), the stored block part is reused and only block entities, entities and metadata are encoded.
+
+After a successful write the delta is marked saved at the current CIS version. On shutdown, `ChunkisMod` sweeps remaining dirty deltas, flushes pending async saves and closes portal indexes before static state is cleared.
 
 ## Load and restore
 
-Load resolves the strongest available Chunkis state, builds load NBT for vanilla, and attaches the decoded delta. `ChunkRestorer` then clears the target block grid, applies saved block state, restores compatible block entities, recalculates touched section counts, and refreshes lighting/heightmaps.
+Load picks the strongest available state and builds load NBT for vanilla. Blocks are decoded off the server thread and handed to vanilla as finished `PalettedContainer`s, so vanilla doesn't parse block NBT. Chunks unloaded recently reload from an in-memory copy of their blocks (`RecentChunkBlocks`) without decoding, after checking that the stored entry still matches. See [[Load and Restore Pipeline]].
 
-Restoration runs with mutation suppression. Replaying a snapshot must not create a new dirty delta. Invalid block-entity type identifiers are skipped before NBT deserialization; they are logged as bad persisted data rather than crashing the whole chunk restore.
+Restoration runs with mutation suppression, so replaying a snapshot never creates a new dirty delta. Invalid block-entity type ids are skipped and logged as bad persisted data instead of crashing the restore.
 
 ## Entities and clients
 
-Entity replay is server-side and coordinated by `EntityReplayCoordinator`. Pending entities are replayed once per restore operation, including the packet-send path when needed.
-
-The client receives the result through vanilla `ChunkDataS2CPacket`. `ChunkHolderMixin` does not mirror full chunks through a custom payload; it replays pending entities before vanilla sends the full chunk.
+`EntityReplayCoordinator` replays stored entities server-side, once per restore. The client receives the restored chunk through vanilla's `ChunkDataS2CPacket`; `ChunkHolderMixin` only makes sure pending entities are replayed before vanilla sends the chunk.
 
 ## Primary entry points
 
-- `fabric/.../ChunkisMod.java` — common/server initialization and shutdown ordering.
-- `fabric/.../ThreadedAnvilChunkStorageMixin.java` — load source resolution and synthetic NBT.
-- `fabric/.../ChunkSerializerMixin.java` — delta transport across vanilla chunk conversion.
-- `fabric/.../world/restoration/core/ChunkRestorer.java` — live chunk restoration.
-- `fabric/.../world/tracking/state/GlobalChunkTracker.java` — live owned-delta tracking.
-- `storage/.../CisStorage.java` — encode, compress, region I/O, and decode.
+- `fabric/.../ChunkisMod.java`: initialization and shutdown ordering.
+- `fabric/.../mixin/storage/ThreadedAnvilChunkStorageMixin.java`: load source resolution, synthetic NBT and the save hook.
+- `fabric/.../mixin/storage/ChunkSerializerMixin.java`: carries the delta and preloaded blocks across vanilla chunk conversion.
+- `fabric/.../world/tracking/save/ChunkSaveCoordinator.java`: the save decision and capture.
+- `fabric/.../world/restoration/core/ChunkRestorer.java`: live chunk restoration.
+- `fabric/.../world/tracking/state/GlobalChunkTracker.java`: live owned-delta tracking.
+- `storage/.../io/CisStorage.java`: encode, compress, region I/O and decode.

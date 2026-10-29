@@ -36,10 +36,11 @@ Restorable state is deliberately broader: replay payloads or a persistence ancho
 - World and block mixins record mutations in the attached delta.
 - `GlobalChunkTracker` keys dirty state by dimension plus chunk coordinates and refuses weaker replacements when an authoritative tracked delta already exists.
 - `CisSnapshotCapture` creates the save-time snapshot; `AsyncCisSaveManager` prepares and flushes CIS writes.
-- `PendingVanillaSaveDecision` carries the ownership decision through lower vanilla storage hooks on the same thread.
+- `ThreadedAnvilChunkStorageMixin` intercepts vanilla's `save(Chunk)` and asks `ChunkSaveCoordinator` for a `SaveOutcome`; only a Chunkis-handled outcome skips vanilla's write.
+- Block copies are taken on the server thread and encoded on background save workers; unchanged blocks reuse their stored bytes.
 - Vanilla write cancellation is conditional. If a delta is not Chunkis-owned, Chunkis does not claim the write.
 
-The hard safety gate is `DeltaPersistenceGuard`: sparse blocks, block entities, or entities without a persisted base/full baseline are rejected. Version-11 authoritative snapshots are accepted as their own baseline source.
+The hard safety gate is `DeltaPersistenceGuard`: sparse blocks, block entities, or entities without a persisted base/full baseline are rejected. Authoritative snapshots (version 11 and newer) are accepted as their own baseline source.
 
 ## Load-side architecture
 

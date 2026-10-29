@@ -1,54 +1,61 @@
+Project rules for people and AI agents live in [`AGENTS.md`](https://github.com/Liparakis/Chunkis/blob/HEAD/AGENTS.md); the contribution rules are in the [README](https://github.com/Liparakis/Chunkis#contributing). This page is the map for finding your way around.
+
 ## Repository map
 
 | Area | Start with | Responsibility |
 |---|---|---|
 | data model | `common/.../core/ChunkDelta.java` | chunk payload shape and codec contracts |
+| codec | `common/.../core/codec/CisEncoder.java`, `CisDecoder.java` | the v12 payload, context-coded dense sections |
 | format constants | `common/.../core/model/CisConstants.java` | CIS version and encoding constants |
 | storage | `storage/.../io/CisStorage.java` | encode, compress, read, write, clear |
 | region layout | `storage/.../io/region/RegionFile.java` | 32×32 region allocation and compaction |
 | migration | `migration/.../migrator/CisStorageMigrator.java` | versioned storage rewrite |
 | tracking | `fabric/.../world/tracking/state/GlobalChunkTracker.java` | live owned dirty deltas |
-| save safety | `fabric/.../world/tracking/ownership/DeltaPersistenceGuard.java` | reject unreconstructable payloads |
-| load/restore | `fabric/.../world/restoration/core/ChunkRestorer.java` | apply saved state to `WorldChunk` |
-| vanilla bridge | `fabric/.../mixin/storage/ThreadedAnvilChunkStorageMixin.java` | load source resolution and synthetic NBT |
+| saving | `fabric/.../world/tracking/save/ChunkSaveCoordinator.java` | save decision, capture, async save workers |
+| save safety | `fabric/.../world/tracking/ownership/DeltaPersistenceGuard.java` | rejects payloads that can't be reconstructed |
+| load/restore | `fabric/.../world/restoration/core/ChunkRestorer.java` | applies stored state to `WorldChunk` |
+| vanilla bridge | `fabric/.../mixin/storage/ThreadedAnvilChunkStorageMixin.java` | load source resolution, synthetic NBT |
 | MCA import | `fabric/.../integration/migration/offline/PreLaunchMigrationCoordinator.java` | pre-launch authority takeover |
+| public API | `fabric/.../api/` | API for other mods; unused inside Chunkis on purpose |
 
 ## Change rules
 
 ### Changing `ChunkDelta` or its codec
 
-Ask whether the change alters stored bytes or their interpretation. If yes, bump the CIS version, add an explicit migration edge, preserve old decode support where applicable, and add a focused codec/migration test. Do not rely on Java field order or an undocumented palette layout.
+Ask whether the change alters stored bytes or how they're read. If it does, and the format version has been released, bump the CIS version, add a `CisVersionMap` edge, keep decoding the old layout, and add a focused codec or migration test. Don't rely on Java field order or an undocumented layout.
 
 ### Changing save ownership
 
-Trace every caller of the ownership predicate. A new field must not accidentally cause vanilla writes to be suppressed. Keep `ChunkDeltaOwnership` and `DeltaPersistenceGuard` aligned: a payload that establishes ownership also needs a safe restoration baseline.
+Trace every caller of the ownership predicate. A new field must not accidentally suppress vanilla writes. Keep `ChunkDeltaOwnership` and `DeltaPersistenceGuard` aligned: a payload that establishes ownership also needs a safe restore baseline.
 
 ### Changing restore behavior
 
-Keep Fabric mixins thin and move decision logic into normal classes when possible. Restore runs on the server thread; do not introduce asynchronous chunk-section, block-entity, or entity mutation. After direct section writes, section counts must represent final palette state.
+Keep mixins thin and move decisions into plain classes. Restore runs on the server thread; don't mutate chunk sections, block entities or entities asynchronously. After direct section writes, section counts must match the final palette state.
 
 ### Changing network behavior
 
-Full restored chunks use vanilla `ChunkDataS2CPacket`. Do not add another full-delta client channel unless vanilla demonstrably cannot synchronize one narrowly defined state; document that missing state and test it against a remote client.
+Restored chunks use vanilla's `ChunkDataS2CPacket`. Don't add another full-chunk client channel unless vanilla demonstrably can't sync one narrowly defined piece of state; document it and test it against a remote client.
 
 ## Validation
 
 ```bash
-# Windows
-gradlew.bat fabric:test
-gradlew.bat fabric:build
-
-# Linux/macOS
-./gradlew fabric:test
-./gradlew fabric:build
+./gradlew build    # Windows: gradlew.bat build
 ```
 
-Run `fabric:runGameTest` when the world test server is not already using the shared test world. For runtime changes, test a real persisted world through: first load, edit, save, restart, reload, and remote-client visibility.
+`build` compiles every module and runs the unit tests, checkstyle and the Fabric game tests. Delete `fabric/build/run/gameTest/world` before running the game tests again; a leftover world makes tests that create chunks fail. For runtime changes, also test a real world through first load, edit, save, restart, reload and visibility on a remote client.
+
+## Performance
+
+`tools/stress/bench.sh` runs the stress benchmark (a fixed 64×64-chunk area of natural terrain, unloaded, reloaded, edited and saved) for Chunkis and vanilla alternately, then `guard.py` compares the result with a baseline saved on the same machine. Run it for changes to saving, loading, the codec or storage, on an otherwise idle machine. See [`tools/stress/README.md`](https://github.com/Liparakis/Chunkis/blob/HEAD/tools/stress/README.md).
+
+## Contributing and AI use
+
+AI-assisted contributions are welcome. A human reviews all code, the pull request explains what changed, how and why, and the person opening it must be able to explain the changes themselves. Chunkis itself is developed with AI assistance under the same rules.
 
 ## Review checklist
 
-- Does the change preserve unknown/auxiliary metadata or explicitly state what is dropped?
-- Can a sparse payload reconstruct terrain without relying on current world generation?
-- Does an error include chunk coordinates, dimension/path, and operation context?
-- Are writes/cancellations still gated by explicit ownership?
+- Does the change keep unknown or auxiliary metadata, or state explicitly what is dropped?
+- Can a sparse payload rebuild terrain without relying on current world generation?
+- Do errors include chunk coordinates, dimension or path, and the operation?
+- Are writes and write suppression still gated by explicit ownership?
 - Are docs and migration tests updated when the persistence contract changes?

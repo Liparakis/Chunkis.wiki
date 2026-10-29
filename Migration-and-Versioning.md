@@ -2,7 +2,7 @@ Chunkis has two separate migration systems. They share CIS storage, but they sol
 
 ## CIS-to-CIS upgrades
 
-The `migration` module owns the explicit version graph. Current CIS version is **11**.
+The `migration` module owns the explicit version graph. Current CIS version is **12**.
 
 | Edge | Meaning |
 |---|---|
@@ -10,6 +10,7 @@ The `migration` module owns the explicit version graph. Current CIS version is *
 | 8 → 9 | chunk metadata for structure starts/references was added |
 | 9 → 10 | NBT changed from individually compressed blobs to raw length-prefixed data inside outer compression |
 | 10 → 11 | payloads became authoritative compact snapshots and the v11 section codec was finalized |
+| 11 → 12 | dense-section block indices of up to 8 bits moved out of the section bit stream: predictable sections are context-coded from their neighbors, others stored one byte per block |
 
 `CisVersionMap.plan(...)` accepts only ascending, contiguous paths. Downgrades and missing paths fail explicitly.
 

@@ -16,7 +16,7 @@ A persistence anchor is persisted base-chunk NBT or a full block baseline flag. 
 
 Sparse changes alone are not enough to reconstruct terrain safely. A delta that says “place this block entity” but has no base chunk and no full snapshot would overwrite an unknown terrain baseline on reload. `DeltaPersistenceGuard` rejects that shape before it reaches durable storage.
 
-For v11 data, a block payload with source version 11 or newer is treated as an authoritative snapshot baseline: omitted positions mean air. This is safe because v11 changed the block payload from a relative patch into an authoritative compact snapshot.
+A block payload with source version 11 or newer is treated as an authoritative snapshot baseline: omitted positions mean air. This is safe because version 11 changed the block payload from a relative patch into an authoritative compact snapshot.
 
 ## Runtime tracking
 
@@ -26,7 +26,7 @@ When a candidate replacement arrives, the tracker keeps the existing delta when 
 
 ## Save decision and vanilla suppression
 
-Save ownership is decided above the lower vanilla storage hooks. `PendingVanillaSaveDecision` carries a per-thread `(ChunkPos, delta, reason)` snapshot so the lower hook can consume exactly the decision that belongs to that save.
+Save ownership is decided where vanilla saves a chunk: `ThreadedAnvilChunkStorageMixin` intercepts `save(Chunk)` and `ChunkSaveCoordinator` returns a `SaveOutcome`. `VANILLA` lets vanilla write the chunk; the two handled outcomes skip vanilla's write.
 
 The consequence is intentional:
 

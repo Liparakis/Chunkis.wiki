@@ -1,40 +1,41 @@
 # Chunkis
 
-Chunkis is a Fabric mod for Minecraft 1.21.11 that makes **CIS (Chunk Information Storage)** the authoritative persistence format for Chunkis-owned chunks.
+Chunkis is a Fabric mod for Minecraft 1.21.11 (Java 21) that makes **CIS (Chunk Information Storage)** the authoritative persistence format for the chunks it owns.
 
-It does not try to be a general world editor or backup system. Its job is to capture a complete enough chunk snapshot, store it safely, restore it without turning restoration into new gameplay edits, and send the restored server chunk through vanilla networking.
+It is not a world editor or a backup system. Its job is to capture a complete chunk snapshot, store it compactly and safely, restore it without turning the restore into new gameplay edits, and let vanilla send the restored chunk to clients.
 
-## What happens to one changed chunk
+## What happens to one chunk
 
-1. Fabric mixins record mutations in a `ChunkDelta` attached to the live `WorldChunk`.
-2. `GlobalChunkTracker` records only deltas that have an explicit Chunkis ownership claim.
-3. The save path captures an authoritative snapshot and writes it to `chunkis/regions/r.<x>.<z>.cis`.
-4. On the next load, Chunkis supplies a persisted base or synthetic load NBT to vanilla deserialization.
-5. `ChunkRestorer` writes the saved blocks, block entities, metadata, and eligible entities into the live chunk.
-6. Vanilla `ChunkDataS2CPacket` delivers that restored chunk to both singleplayer and remote clients.
+1. Fabric mixins record changes in a `ChunkDelta` attached to the live `WorldChunk`.
+2. `GlobalChunkTracker` keeps only deltas with an explicit Chunkis ownership claim.
+3. On save, the chunk's blocks are copied on the server thread and encoded on background save workers, then written to `chunkis/regions/r.<x>.<z>.cis`.
+4. On load, the entry is decoded off the server thread and vanilla receives finished block containers. Recently unloaded chunks reload from memory without decoding.
+5. `ChunkRestorer` applies block entities, metadata and entities to the live chunk.
+6. Vanilla's `ChunkDataS2CPacket` delivers the restored chunk to singleplayer and remote clients.
 
 ## Current storage contract
 
-- CIS format version: **11**.
-- A v11 block payload is authoritative: an omitted block position restores as air.
-- Sparse replay data without either a persisted vanilla base or a full block baseline is rejected rather than saved unsafely.
-- Existing vanilla MCA data is imported before integrated-server startup; successful source-region retirement creates a verified `.backup` first.
+- CIS format version: **12**.
+- A block payload is authoritative: an omitted block position restores as air.
+- Sparse replay data without a persisted vanilla base or a full block baseline is rejected instead of saved unsafely.
+- Chunks that are still generating are kept in `chunkis/unfinished/` instead of being generated again.
+- Existing vanilla MCA data is imported before integrated-server startup; retiring a source region first creates a verified `.backup`.
 
 ## Start here
 
-- [[Architecture]] — module boundaries and the complete runtime flow.
-- [[System Overview]] — operational behavior at save, load, client delivery, and shutdown.
-- [[Storage Format]] — exact files, region layout, compression, and corruption behavior.
-- [[Delta and Ownership Model]] — when a delta is authoritative and allowed to suppress vanilla writes.
-- [[Load and Restore Pipeline]] — how an on-disk delta becomes a live `WorldChunk`.
-- [[Migration and Versioning]] — CIS upgrades and vanilla MCA import rules.
-- [[Debugging]] — commands and investigation workflow.
-- [[Developer Guide]] — entry points, checks, and change rules.
+- [[Architecture]]: module boundaries and the runtime flow.
+- [[System Overview]]: behavior at startup, save, load, client delivery and shutdown.
+- [[Storage Format]]: files, region layout, the v12 codec, compression and corruption handling.
+- [[Delta and Ownership Model]]: when a delta is authoritative and may suppress vanilla writes.
+- [[Load and Restore Pipeline]]: how a stored entry becomes a live `WorldChunk`.
+- [[Migration and Versioning]]: CIS upgrades and vanilla MCA import.
+- [[Debugging]]: commands and investigation workflow.
+- [[Developer Guide]]: entry points, validation, benchmarks and contribution rules.
 
 ## Build
 
 ```bash
-./gradlew build
-./gradlew test
-./gradlew runGameTest
+./gradlew build    # unit tests, checkstyle and the Fabric game tests
 ```
+
+Chunkis is developed with AI assistance; every change is reviewed and owned by a human. See [[Developer Guide]] for the contribution rules.

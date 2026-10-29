@@ -31,7 +31,7 @@ An invalid block-entity type ID is intentionally skipped during restore. That is
 
 ### A chunk is wrong after reload
 
-Check the source version, whether the payload has a persisted base/full baseline, and whether the load used tracker/cache/prefetch/disk. For v11, missing block entries are air; generated terrain remaining after restore indicates a restore-path defect, not an expected merge.
+Check the source version, whether the payload has a persisted base/full baseline, and whether the load used tracker/cache/prefetch/disk. Since version 11, missing block entries are air; generated terrain remaining after restore indicates a restore-path defect, not an expected merge.
 
 ### Entities duplicate or arrive late
 
